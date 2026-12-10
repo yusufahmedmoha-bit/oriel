@@ -1,6 +1,6 @@
 {
-  "name": "Quire",
-  "short_name": "Quire",
+  "name": "Oriel",
+  "short_name": "Oriel",
   "description": "A quiet reading room for your own EPUB, PDF, comic and text books.",
   "start_url": "./",
   "scope": "./",

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Quire</title>
+<title>Oriel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1b3123">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Quire">
+<meta name="apple-mobile-web-app-title" content="Oriel">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -102,7 +102,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 <main id="q-lib">
   <div class="q-wrap">
     <header class="q-mast">
-      <div><h1 class="q-name">Quire</h1><p class="q-tag">A Quiet Reading Room</p></div>
+      <div><h1 class="q-name">Oriel</h1><p class="q-tag">A Quiet Reading Room</p></div>
       <button class="q-gilt-btn" id="q-add" type="button">Add a Book</button>
       <input id="q-file" type="file" multiple hidden accept=".epub,.pdf,.txt,.text,.md,.markdown,.cbz,.fb2,.html,.htm,.xhtml,.zip,application/epub+zip,application/pdf,text/plain">
     </header>
@@ -111,7 +111,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <h2 class="q-shelfhead"><span>The Shelf</span><span id="q-count"></span></h2>
       <div id="q-shelf" style="margin-top:14px"></div>
     </section>
-    <p class="q-colophon" id="q-colophon">Quire opens EPUB, PDF, comics (CBZ), FB2, HTML and plain text. Books locked with DRM by a store will not open. Your books are kept in this browser on this device, and you can read them offline. Free, legal books to start with:
+    <p class="q-colophon" id="q-colophon">Oriel opens EPUB, PDF, comics (CBZ), FB2, HTML and plain text. Books locked with DRM by a store will not open. Your books are kept in this browser on this device, and you can read them offline. Free, legal books to start with:
       <a href="https://standardebooks.org" target="_blank" rel="noopener">Standard Ebooks</a> and <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a>.</p>
   </div>
 </main>
@@ -487,7 +487,7 @@ async function openEpub(buf, zipIn) {
   const text = async p => { const f = file(p); if (!f) throw new Friendly('This EPUB is missing a file it needs (' + p + ').'); return f.async('string'); };
   const enc = file('META-INF/encryption.xml');
   if (enc) { const algs = [...(await enc.async('string')).matchAll(/Algorithm\s*=\s*["']([^"']+)/g)].map(m => m[1]);
-    if (algs.some(a => !/embedding|enc#RC|font/i.test(a))) throw new Friendly('This book is locked with DRM, so Quire cannot open it. Books from Standard Ebooks or Project Gutenberg will work.'); }
+    if (algs.some(a => !/embedding|enc#RC|font/i.test(a))) throw new Friendly('This book is locked with DRM, so Oriel cannot open it. Books from Standard Ebooks or Project Gutenberg will work.'); }
   const container = xml(await text('META-INF/container.xml'));
   const opfPath = tags(container, 'rootfile')[0]?.getAttribute('full-path'); if (!opfPath) throw new Friendly('This EPUB has no package file, so it cannot be opened.');
   const opf = xml(await text(opfPath));
@@ -607,7 +607,7 @@ async function openCbz(buf, name, zipIn) {
 async function openPdf(buf, name) {
   if (!window.pdfjsLib) await loadScript(PDF_LIB); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
   let pdf; try { pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise; }
-  catch (e) { throw new Friendly(/password/i.test(e && e.name + e.message) ? 'This PDF is password-protected, so Quire cannot open it.' : 'This PDF could not be read. It may be damaged.'); }
+  catch (e) { throw new Friendly(/password/i.test(e && e.name + e.message) ? 'This PDF is password-protected, so Oriel cannot open it.' : 'This PDF could not be read. It may be damaged.'); }
   let info = {}; try { info = (await pdf.getMetadata()).info || {}; } catch (e) {}
   const toc = []; try { const walk = (items, depth) => { for (const it of items || []) { if (squash(it.title)) toc.push({ label: squash(it.title), depth, go: async () => { let d = it.dest; if (typeof d === 'string') d = await pdf.getDestination(d); return d && d[0] ? pdf.getPageIndex(d[0]) : -1; } }); if (depth < 2) walk(it.items, depth + 1); } }; walk(await pdf.getOutline(), 0); } catch (e) {}
   let task = null; const crops = new Map();
@@ -682,16 +682,16 @@ async function openPdf(buf, name) {
 function guideDoc() {
   const plate = '<figure><svg viewBox="0 0 320 200" role="img" aria-label="A lamp beside an open book" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M40 170h240"/><path d="M92 168c18-12 48-12 68 0 20-12 50-12 68 0"/><path d="M92 168v-44c18-12 48-12 68 0v44M160 124c20-12 50-12 68 0v44"/><path d="M104 136c12-6 30-6 44 0M104 146c12-6 30-6 44 0M172 136c14-6 32-6 44 0M172 146c14-6 32-6 44 0" opacity=".55"/><path d="M262 170v-70M262 100l-22-52h44z"/><path d="M246 104c8 6 24 6 32 0" opacity=".6"/><path d="M228 60l-10-6M224 78h-12M296 60l10-6M300 78h12" opacity=".45"/><path d="M160 124v-22l7 6 7-6v26" stroke="#a52b2f"/></svg><figcaption>Plate I. A lamp, a book, and nowhere to be.</figcaption></figure>';
   const secs = [
-    ['Turning Pages', '<h2>Turning Pages</h2><p>Welcome to Quire. A quire is a gathering of folded sheets, the small bundle a binder sews together to make a book. This one is yours.</p><p>Tap the right side of the page to go forward and the left side to go back. Or take the page with your finger and drag it across: it folds over the way paper does, and you can let it fall back if you change your mind. On a keyboard the arrow keys and the space bar turn pages too.</p><p>Tap the middle of the page for the menu. It tucks itself away again after half a minute, or as soon as you tap the page. <em>Shelf</em>, at its top left, takes you back to your books. <em>Contents</em> lists the chapters, <em>Notes</em> keeps your bookmarks, highlights and looked-up words, and <em>Aa</em> changes the paper, the typeface and the size of the type.</p>' + plate + '<p>The thin stack of page edges on each side of the paper grows and shrinks as you read, the way a real book shifts its weight from your right hand to your left.</p><p>Close the book whenever you like. Quire keeps your place in every book and opens to it next time.</p>'],
+    ['Turning Pages', '<h2>Turning Pages</h2><p>Welcome to Oriel. An oriel is the bay window of an old hall, the bright and quiet seat where people once sat to read. This one is yours.</p><p>Tap the right side of the page to go forward and the left side to go back. Or take the page with your finger and drag it across: it folds over the way paper does, and you can let it fall back if you change your mind. On a keyboard the arrow keys and the space bar turn pages too.</p><p>Tap the middle of the page for the menu. It tucks itself away again after half a minute, or as soon as you tap the page. <em>Shelf</em>, at its top left, takes you back to your books. <em>Contents</em> lists the chapters, <em>Notes</em> keeps your bookmarks, highlights and looked-up words, and <em>Aa</em> changes the paper, the typeface and the size of the type.</p>' + plate + '<p>The thin stack of page edges on each side of the paper grows and shrinks as you read, the way a real book shifts its weight from your right hand to your left.</p><p>Close the book whenever you like. Oriel keeps your place in every book and opens to it next time.</p>'],
     ['Ribbons and Pencil Marks', '<h2>Ribbons and Pencil Marks</h2><p>The red ribbon peeking over the top edge is your bookmark. Tap it and it drops down the page. Tap it again to pull it back up. Every ribbon you leave is listed under <em>Notes</em>.</p><p>To mark a passage, press and hold a word until it is selected, then drag the handles across the lines you want. A small tray appears with three highlighter colours and a red pencil underline.</p><p>Tap a highlight later to change its colour or erase it. From <em>Notes</em> you can copy all of a book’s highlights at once and paste them wherever you keep your thoughts.</p><hr><p>Pictures are part of the book. Covers appear on the shelf, and plates and illustrations sit in the text where the author put them. Tap any picture to see it larger.</p>'],
-    ['The Lexicon', '<h2>The Lexicon</h2><p>When a word stops you, press and hold it and choose <em>Define</em>.' + (IN_CLAUDE ? ' Quire asks Claude for the meaning, and because it sends the sentence along with the word, you get the sense the author intended as well as the dictionary one.' : ' Quire looks it up in a free online dictionary and shows you how it is said, what kind of word it is, and what it means. This part needs a connection.') + '</p><p>Try it here on a few uncommon ones: the <em>crepuscular</em> hour before a night shift, a <em>palimpsest</em> of old pencil notes, the <em>susurrus</em> of pages turning.</p><p>Every word you look up is kept in <em>Notes</em> under <em>Words</em>, a small vocabulary list that grows with your reading.</p>'],
-    ['Bringing Your Own Books', '<h2>Bringing Your Own Books</h2><p>On the shelf, choose <em>Add a Book</em> and pick a file from your phone or computer. Quire reads EPUB, PDF, comic archives (CBZ), FB2, HTML and plain text.</p><p>Books bought from a store are often locked with DRM. Quire cannot open those, and it will tell you plainly when it meets one.</p><p>Good free libraries to start with are <a href="https://standardebooks.org">Standard Ebooks</a>, which publishes beautifully typeset classics, and <a href="https://www.gutenberg.org">Project Gutenberg</a>, which has tens of thousands of books in the public domain.</p><p>Your book files stay in this browser on this device.' + (IN_CLAUDE ? ' Add the same file on another device and your place, ribbons and highlights can follow you there.' : ' Once a book is on your shelf you can read it with no connection at all.') + '</p><p>A PDF opens in a reading view: Quire lifts the words off each page so they fill your screen at the size you choose, and keeps picture pages as plates. If a page looks wrong, <em>Aa</em> has a switch back to the original pages. Scanned PDFs and comics are pictures only, so highlighting and the lexicon do not work in them.</p><hr><p style="text-align:center;text-indent:0"><em>Happy reading.</em></p>']
+    ['The Lexicon', '<h2>The Lexicon</h2><p>When a word stops you, press and hold it and choose <em>Define</em>.' + (IN_CLAUDE ? ' Oriel asks Claude for the meaning, and because it sends the sentence along with the word, you get the sense the author intended as well as the dictionary one.' : ' Oriel looks it up in a free online dictionary and shows you how it is said, what kind of word it is, and what it means. This part needs a connection.') + '</p><p>Try it here on a few uncommon ones: the <em>crepuscular</em> hour before a night shift, a <em>palimpsest</em> of old pencil notes, the <em>susurrus</em> of pages turning.</p><p>Every word you look up is kept in <em>Notes</em> under <em>Words</em>, a small vocabulary list that grows with your reading.</p>'],
+    ['Bringing Your Own Books', '<h2>Bringing Your Own Books</h2><p>On the shelf, choose <em>Add a Book</em> and pick a file from your phone or computer. Oriel reads EPUB, PDF, comic archives (CBZ), FB2, HTML and plain text.</p><p>Books bought from a store are often locked with DRM. Oriel cannot open those, and it will tell you plainly when it meets one.</p><p>Good free libraries to start with are <a href="https://standardebooks.org">Standard Ebooks</a>, which publishes beautifully typeset classics, and <a href="https://www.gutenberg.org">Project Gutenberg</a>, which has tens of thousands of books in the public domain.</p><p>Your book files stay in this browser on this device.' + (IN_CLAUDE ? ' Add the same file on another device and your place, ribbons and highlights can follow you there.' : ' Once a book is on your shelf you can read it with no connection at all.') + '</p><p>A PDF opens in a reading view: Oriel lifts the words off each page so they fill your screen at the size you choose, and keeps picture pages as plates. If a page looks wrong, <em>Aa</em> has a switch back to the original pages. Scanned PDFs and comics are pictures only, so highlighting and the lexicon do not work in them.</p><hr><p style="text-align:center;text-indent:0"><em>Happy reading.</em></p>']
   ];
-  return { kind: 'flow', title: 'A Reader’s Guide to Quire', author: 'Quire', sections: secs.map(s => ({ size: s[1].length })), toc: secs.map((s, i) => ({ label: s[0], depth: 0, sec: i, frag: '' })), locate: () => -1, async cover() { return null; },
+  return { kind: 'flow', title: 'A Reader’s Guide to Oriel', author: 'Oriel', sections: secs.map(s => ({ size: s[1].length })), toc: secs.map((s, i) => ({ label: s[0], depth: 0, sec: i, frag: '' })), locate: () => -1, async cover() { return null; },
     async load(i) { const t = document.createElement('template'); t.innerHTML = secs[i][1]; const wrap = document.createElement('div'); wrap.append(t.content);
       wrap.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); return { wrap, css: '', release() {} }; } };
 }
-const GUIDE = { id: 'quire-guide', title: 'A Reader’s Guide to Quire', author: 'Quire', format: 'guide', added: 0, size: 0 };
+const GUIDE = { id: 'quire-guide', title: 'A Reader’s Guide to Oriel', author: 'Oriel', format: 'guide', added: 0, size: 0 };
 
 /* ---------- importing ---------- */
 async function hashId(buf) {
@@ -716,12 +716,12 @@ async function sniff(name, buf) {
   if (magic.startsWith('%PDF')) return 'pdf';
   if (magic.startsWith('PK')) { if (!window.JSZip) return 'epub'; let zip; try { zip = await JSZip.loadAsync(buf); } catch (e) { throw new Friendly('This file is damaged and could not be opened.'); }
     if (zip.file('META-INF/container.xml')) return 'epub'; if (Object.keys(zip.files).some(isImg)) return 'cbz';
-    throw new Friendly('This archive is not an EPUB or a comic, so Quire cannot read it.'); }
+    throw new Friendly('This archive is not an EPUB or a comic, so Oriel cannot read it.'); }
   if (['mobi', 'azw', 'azw3', 'kfx', 'prc'].includes(ext) || magic.includes('BOOKM')) throw new Friendly('Kindle files (' + ext.toUpperCase() + ') are not supported yet. Convert the book to EPUB first, then add it.');
-  if (ext === 'cbr' || magic.startsWith('Rar!')) throw new Friendly('CBR comics use RAR, which Quire cannot unpack. Re-save the comic as CBZ.');
+  if (ext === 'cbr' || magic.startsWith('Rar!')) throw new Friendly('CBR comics use RAR, which Oriel cannot unpack. Re-save the comic as CBZ.');
   if (ext === 'fb2') return 'fb2'; if (['html', 'htm', 'xhtml'].includes(ext)) return 'html';
   if (['txt', 'text', 'md', 'markdown'].includes(ext) || !u.includes(0)) return 'txt';
-  throw new Friendly('Quire does not know how to read this kind of file.');
+  throw new Friendly('Oriel does not know how to read this kind of file.');
 }
 async function importFile(f) {
   const buf = await f.arrayBuffer(); const format = await sniff(f.name, buf); const id = await hashId(buf);
@@ -740,7 +740,7 @@ async function addFiles(list) {
     try { const r = await importFile(f); last = r.meta; n++; if (r.dup && files.length === 1) { toast('That book is already on your shelf.', 'Open', () => openBook(r.meta.id)); renderLibrary(); return; } }
     catch (e) { console.error(e); toast(e instanceof Friendly ? e.message : 'Could not open “' + f.name + '”. The file may be damaged.', null, null, 7000); if (files.length === 1) return; } }
   renderLibrary();
-  if (n === 1 && last) toast('“' + last.title + '” is on your shelf.' + (Store.volatile ? ' This browser is not letting Quire keep files between visits.' : ''), 'Open', () => openBook(last.id), 6000);
+  if (n === 1 && last) toast('“' + last.title + '” is on your shelf.' + (Store.volatile ? ' This browser is not letting Oriel keep files between visits.' : ''), 'Open', () => openBook(last.id), 6000);
   else if (n) toast(n + ' books added to your shelf.');
 }
 
