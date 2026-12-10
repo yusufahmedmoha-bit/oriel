@@ -65,6 +65,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .q-tag{font-family:var(--f-sc);font-size:14px;letter-spacing:.18em;color:var(--gilt-dim);margin:8px 0 0}
 .q-gilt-btn{font-family:var(--f-sc);letter-spacing:.14em;font-size:15px;color:var(--gilt);min-height:44px;padding:8px 18px;
   border:1px solid var(--gilt-dim);border-radius:2px;box-shadow:inset 0 0 0 3px var(--cloth),inset 0 0 0 4px var(--gilt-dim)}
+.q-mast-btns{display:flex;gap:10px;flex-wrap:wrap}
 .q-gilt-btn:hover{background:rgba(214,181,108,.1)}
 .q-table{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;padding:18px;border-radius:3px;
   background:var(--card);color:var(--card-ink);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 14px 30px -12px rgba(0,0,0,.6);cursor:pointer;text-align:left;width:100%}
@@ -103,7 +104,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   <div class="q-wrap">
     <header class="q-mast">
       <div><h1 class="q-name">Oriel</h1><p class="q-tag">A Quiet Reading Room</p></div>
-      <button class="q-gilt-btn" id="q-add" type="button">Add a Book</button>
+      <div class="q-mast-btns"><button class="q-gilt-btn" id="q-acct" type="button" hidden>Sign In</button><button class="q-gilt-btn" id="q-add" type="button">Add a Book</button></div>
       <input id="q-file" type="file" multiple hidden accept=".epub,.pdf,.txt,.text,.md,.markdown,.cbz,.fb2,.html,.htm,.xhtml,.zip,application/epub+zip,application/pdf,text/plain">
     </header>
     <button class="q-table" id="q-table" type="button" hidden></button>
@@ -112,7 +113,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <div id="q-shelf" style="margin-top:14px"></div>
     </section>
     <p class="q-colophon" id="q-colophon">Oriel opens EPUB, PDF, comics (CBZ), FB2, HTML and plain text. Books locked with DRM by a store will not open. Your books are kept in this browser on this device, and you can read them offline. Free, legal books to start with:
-      <a href="https://standardebooks.org" target="_blank" rel="noopener">Standard Ebooks</a> and <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a>.</p>
+      <a href="https://standardebooks.org" target="_blank" rel="noopener">Standard Ebooks</a> and <a href="https://www.gutenberg.org" target="_blank" rel="noopener">Project Gutenberg</a>. <a href="privacy.html">How Oriel handles your data</a>.</p>
   </div>
 </main>
 <div id="q-drop" hidden>Drop to shelve</div>
@@ -323,6 +324,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .q-cardgrid{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:12px 0;font-size:15px}
 .q-cardgrid dt{font-family:var(--f-sc);letter-spacing:.12em;font-size:12.5px;color:var(--card-soft);padding:7px 0;border-bottom:1px solid rgba(128,110,80,.22)}
 .q-cardgrid dd{margin:0;padding:7px 0;border-bottom:1px solid rgba(128,110,80,.22);overflow-wrap:anywhere}
+a.q-opt{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .q-danger{color:var(--ribbon);border-color:var(--ribbon)}
 #q-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:50;max-width:min(92%,460px);display:flex;align-items:center;gap:12px;
   background:var(--card);color:var(--card-ink);padding:12px 16px;border-radius:4px;font-size:14.5px;line-height:1.4;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border-left:4px solid var(--ribbon)}
@@ -399,21 +401,123 @@ const Store = (() => {
 /* ---------- capabilities: Claude for the dictionary, db for carrying your place between devices ---------- */
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 const cap = n => { try { return window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } };
+/* ---------- accounts and sync ----------
+   Inside Claude, reading data follows the Claude account. On the web a reader can sign in to an Oriel account
+   (Clerk, with a one-time email code) and their place, ribbons, highlights, words and settings are kept in the
+   Oriel database (Supabase). Book files never leave the device; a book is matched across devices by its fingerprint. */
+const ACCOUNT = ({
+  'oriel.newezak.com': { key: 'pk_live_Y2xlcmsub3JpZWwubmV3ZXphay5jb20k', host: 'clerk.oriel.newezak.com' },
+  localhost: { key: 'pk_test_c3RlYWR5LW1ha28tNzg4MS5jbGVyay5hY2NvdW50cy5kZXYk', host: 'steady-mako-7881.clerk.accounts.dev' }
+})[location.hostname] || null;
+const DB = { url: 'https://ubnkpfvponhftaonmfxt.supabase.co/rest/v1/reading_state', key: 'sb_publishable_fJ_JTpQWjQNFn7WjGqqOyA_Cab1VN1_' };
+const CLERK_LOOK = { variables: { colorPrimary: '#a52b2f', colorBackground: '#f3ecdd', colorText: '#2c2620', colorForeground: '#2c2620',
+  colorTextSecondary: '#7b7061', colorMutedForeground: '#7b7061', colorInputBackground: '#fbf7ee', colorInput: '#fbf7ee',
+  colorInputText: '#2c2620', colorInputForeground: '#2c2620', fontFamily: '"EB Garamond", Georgia, serif', fontSize: '16px', borderRadius: '3px' } };
+
+const Account = (() => {
+  let clerk = null, loading = null, last = null; const subs = new Set();
+  const addScript = (src, data) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous';
+    Object.assign(s.dataset, data || {}); s.onload = res; s.onerror = () => { s.remove(); rej(new Error('script')); }; document.head.append(s); });
+  // Clerk is only fetched when someone signs in, or was signed in before, so readers without an account never load it.
+  function load() {
+    if (!ACCOUNT || IN_CLAUDE) return Promise.resolve(null);
+    return loading || (loading = (async () => {
+      try {
+        const base = 'https://' + ACCOUNT.host + '/npm/';
+        if (!window.__internal_ClerkUICtor) await addScript(base + '@clerk/ui@1/dist/ui.browser.js');
+        if (!window.Clerk) await addScript(base + '@clerk/clerk-js@6/dist/clerk.browser.js', { clerkPublishableKey: ACCOUNT.key });
+        await timeout(window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: CLERK_LOOK }), 20000);
+        clerk = window.Clerk; last = clerk.user ? clerk.user.id : null;
+        clerk.addListener(() => { const id = clerk.user ? clerk.user.id : null; if (id === last) return; const was = last; last = id; subs.forEach(f => f(id, was)); });
+        return clerk;
+      } catch (e) { loading = null; return null; }
+    })());
+  }
+  return {
+    available: !!ACCOUNT && !IN_CLAUDE, load,
+    user: () => (clerk && clerk.user) || null,
+    email: () => { const u = clerk && clerk.user; return u && u.primaryEmailAddress ? u.primaryEmailAddress.emailAddress : ''; },
+    async token() { try { return clerk && clerk.session ? await clerk.session.getToken() : null; } catch (e) { return null; } },
+    onChange: f => subs.add(f),
+    async signIn() { toast('Opening sign-in…', null, null, 15000); const c = await load(); $('#q-toast').hidden = true;
+      if (!c) { toast('Sign-in could not load. Check your connection and try again.'); return; }
+      // Clerk reloads the page once the code is accepted; this mark tells the next load to look for the new session.
+      if (!lsGet('oriel.account')) lsSet('oriel.account', 'pending');
+      c.openSignIn({ appearance: CLERK_LOOK, withSignUp: true, forceRedirectUrl: location.href, signUpForceRedirectUrl: location.href }); },
+    async signOut() { if (clerk) await clerk.signOut(); }
+  };
+})();
+
 const Cloud = (() => {
-  let col = null; const pulled = new Set(); const pend = new Map(); let busy = false;
-  const ready = (async () => { try { const [db, user] = await Promise.all([cap('db'), cap('user')]); if (!db || !user) return false;
-    const id = await user.id(); if (!id) return false; col = db.collection('data/users/' + id); return true; } catch (e) { return false; } })();
-  async function pull(bookId) { if (!(await ready)) return null;
-    try { const snap = await timeout(col.doc(bookId).get(), 9000);
-      if (snap && snap.exists) { pulled.add(bookId); return JSON.parse(JSON.stringify(snap.data())); }
-      if (snap && !(snap.metadata && snap.metadata.fromCache)) pulled.add(bookId);
-    } catch (e) {} return null; }
-  async function flush() { if (busy || !col) return; busy = true;
-    try { for (const [id, st] of [...pend]) { if (!pulled.has(id)) continue; pend.delete(id); try { await col.doc(id).set(st); } catch (e) {} } } finally { busy = false; } }
-  let t; function push(bookId, title, st) { if (!col) { ready.then(ok => ok && push(bookId, title, st)); return; }
-    pend.set(bookId, { v: 1, title: String(title || '').slice(0, 200), pos: st.pos || null, bookmarks: st.bookmarks.slice(0, 200), highlights: st.highlights.slice(0, 400), words: st.words.slice(0, 150), updatedAt: st.updatedAt || Date.now() });
-    clearTimeout(t); t = setTimeout(flush, 3000); }
-  return { ready, pull, push, flush };
+  const pulled = new Set(), pend = new Map(); let busy = false, t, col = null, index = new Map(), syncing = null, syncedAt = 0;
+  const pack = (title, st) => ({ v: 1, title: String(title || '').slice(0, 200), pos: st.pos || null, bookmarks: (st.bookmarks || []).slice(0, 200),
+    highlights: (st.highlights || []).slice(0, 400), words: (st.words || []).slice(0, 150), updatedAt: st.updatedAt || Date.now() });
+  // Inside Claude: the reader's Claude account.
+  const ready = IN_CLAUDE ? (async () => { try { const [db, user] = await Promise.all([cap('db'), cap('user')]); if (!db || !user) return false;
+    const id = await user.id(); if (!id) return false; col = db.collection('data/users/' + id); return true; } catch (e) { return false; } })() : Promise.resolve(false);
+  // On the web: the reader's Oriel account. Every request carries their Clerk session, and the database only lets them see their own rows.
+  const web = () => Account.available && !!lsGet('oriel.account');
+  const signedIn = async () => web() && !!(await Account.load()) && !!Account.user();
+  const one = id => '?book_id=eq.' + encodeURIComponent(id);
+  async function api(query, opts = {}) {
+    const tok = await Account.token(); if (!tok) throw new Error('signed out');
+    const r = await timeout(fetch(DB.url + query, Object.assign({}, opts, { headers: Object.assign({ apikey: DB.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, opts.headers || {}) })), 15000);
+    if (!r.ok) throw new Error('db ' + r.status); const txt = await r.text(); return txt ? JSON.parse(txt) : null;
+  }
+  async function pull(bookId) {
+    try {
+      if (IN_CLAUDE) { if (!(await ready)) return null; const snap = await timeout(col.doc(bookId).get(), 9000);
+        if (snap && snap.exists) { pulled.add(bookId); return JSON.parse(JSON.stringify(snap.data())); }
+        if (snap && !(snap.metadata && snap.metadata.fromCache)) pulled.add(bookId); return null; }
+      if (!(await signedIn())) return null;
+      const rows = await api(one(bookId) + '&select=data'); pulled.add(bookId); return rows && rows[0] ? rows[0].data : null;
+    } catch (e) { return null; }
+  }
+  function write(id, rec, keepalive) {
+    if (IN_CLAUDE) return col.doc(id).set(rec);
+    const u = Account.user(); if (!u) return Promise.reject(new Error('signed out'));
+    const body = JSON.stringify({ user_id: u.id, book_id: id, title: rec.title || null, data: rec, updated_at: rec.updatedAt });
+    return api('', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body, keepalive: !!keepalive && body.length < 60000 });
+  }
+  // Only books whose remote copy has been read are written, so a stale device never overwrites newer reading from elsewhere.
+  async function flush(keepalive) {
+    if (busy || !(IN_CLAUDE ? col : web())) return; busy = true;
+    try { for (const [id, rec] of [...pend]) { if (!pulled.has(id)) continue; pend.delete(id);
+      try { await write(id, rec, keepalive); index.set(id, { book_id: id, title: rec.title, updated_at: rec.updatedAt }); }
+      catch (e) { if (!pend.has(id)) pend.set(id, rec); } } }
+    finally { busy = false; }
+  }
+  function push(bookId, title, st) {
+    if (IN_CLAUDE && !col) { ready.then(ok => ok && push(bookId, title, st)); return; }
+    if (!IN_CLAUDE && !web()) return;
+    pend.set(bookId, pack(title, st)); clearTimeout(t); t = setTimeout(flush, 3000);
+  }
+  // Settings: the newest change wins, whichever device made it.
+  function pushSettings(s, at) { if (!web()) return; pulled.add('_settings'); pend.set('_settings', { v: 1, title: 'Settings', settings: s, updatedAt: at }); clearTimeout(t); t = setTimeout(flush, 3000); }
+  // Brings every book on this device and the settings up to date in both directions.
+  function syncAll(force) {
+    if (!force && Date.now() - syncedAt < 60000) return Promise.resolve();
+    return syncing || (syncing = (async () => {
+      try {
+        if (!(await signedIn())) return;
+        const rows = await api('?select=book_id,title,updated_at'); index = new Map((rows || []).map(r => [r.book_id, r]));
+        const rs = index.get('_settings'), at = lsGet('quire.settingsAt') || 0;
+        if (rs && rs.updated_at > at) { const got = await api(one('_settings') + '&select=data'); const d = got && got[0] && got[0].data; if (d && d.settings) adoptSettings(d.settings, rs.updated_at); }
+        else if (at && (!rs || at > rs.updated_at)) pushSettings(S, at);
+        for (const b of books) { if (R.book && R.book.id === b.id) continue;
+          const local = await Store.get('state', b.id), r = index.get(b.id), lat = (local && local.updatedAt) || 0; pulled.add(b.id);
+          if (r && r.updated_at > lat) { const got = await api(one(b.id) + '&select=data'); const d = got && got[0] && got[0].data;
+            if (d) await Store.put('state', b.id, Object.assign(blank(), { pos: d.pos || null, bookmarks: d.bookmarks || [], highlights: d.highlights || [], words: d.words || [], updatedAt: d.updatedAt || r.updated_at })); }
+          else if (lat && (!r || lat > r.updated_at)) pend.set(b.id, pack(b.title, local));
+        }
+        await flush(); syncedAt = Date.now();
+      } catch (e) {} finally { syncing = null; }
+    })());
+  }
+  const others = () => [...index.values()].filter(r => r.book_id !== '_settings' && !books.some(b => b.id === r.book_id));
+  function forget() { pend.clear(); pulled.clear(); index = new Map(); syncedAt = 0; }
+  async function deleteAll() { const u = Account.user(); if (!u) throw new Error('signed out'); await api('?user_id=eq.' + encodeURIComponent(u.id), { method: 'DELETE' }); forget(); }
+  return { ready, pull, push, flush, pushSettings, syncAll, others, forget, deleteAll };
 })();
 
 /* ---------- settings ---------- */
@@ -421,6 +525,11 @@ const FACES = { literata: ['Literata', '"Literata","Iowan Old Style",Georgia,ser
   fell: ['Fell', '"IM Fell English",Georgia,serif'], atkinson: ['Atkinson', '"Atkinson Hyperlegible",Verdana,sans-serif'], system: ['System', '-apple-system,"Segoe UI",Roboto,sans-serif'] };
 const PAPERS = { auto: ['Auto', null], bone: ['Bone', ['#f4efe3', '#2b2621']], foxed: ['Foxed', ['#e9dcc0', '#3b2d20']], news: ['Newsprint', ['#e3e2dc', '#25272a']], lamp: ['Lamplight', ['#221c16', '#dcc9a4']], night: ['Midnight', ['#0d0e11', '#a3a7ad']] };
 const S = Object.assign({ face: 'literata', size: 19, lead: 1, margin: 1, justify: true, paper: 'auto', pub: true, pdfzoom: 'width', trim: true, turn: 'fold', pdfview: 'text' }, lsGet('quire.settings') || {});
+let settingsJSON = JSON.stringify(S);
+function saveSettings() { lsSet('quire.settings', S); const j = JSON.stringify(S); if (j === settingsJSON) return; settingsJSON = j;
+  const at = Date.now(); lsSet('quire.settingsAt', at); Cloud.pushSettings(Object.assign({}, S), at); }
+function adoptSettings(remote, at) { for (const k of Object.keys(S)) if (remote[k] !== undefined && typeof remote[k] === typeof S[k]) S[k] = remote[k];
+  settingsJSON = JSON.stringify(S); lsSet('quire.settingsAt', at); applySettings(true); }
 const LEADS = [1.42, 1.6, 1.82], MARGINS = [[14, 3.5], [22, 6], [32, 9.5]];
 const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 const reader = $('#q-reader'), stage = $('#q-stage'), box = $('#q-pagebox'), flow = $('#q-flow'), paged = $('#q-paged');
@@ -430,7 +539,7 @@ function applySettings(relay = true) {
   reader.style.setProperty('--rs', S.size + 'px'); reader.style.setProperty('--rl', LEADS[S.lead]);
   flow.classList.toggle('q-just', !!S.justify); staleGhost();
   const css = $('#q-bookcss'); if (css) css.disabled = !S.pub;
-  lsSet('quire.settings', S); if (relay && R.doc) relayout();
+  saveSettings(); if (relay && R.doc) relayout();
 }
 
 /* ---------- path + sanitising helpers shared by formats ---------- */
@@ -1075,7 +1184,7 @@ function showType() {
     document.fullscreenEnabled && group('Screen', h('button', { class: 'q-opt', type: 'button', id: 'q-fs', 'aria-pressed': String(!!document.fullscreenElement), text: document.fullscreenElement ? 'Full screen: on' : 'Full screen: off',
       onclick: () => { const pr = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); Promise.resolve(pr).then(() => setTimeout(showType, 200), () => toast('Full screen is blocked in this view.')); } })),
     R.doc && R.doc.fmt === 'pdf' && group('PDF View', ...['text', 'pages'].map(v => h('button', { class: 'q-opt', type: 'button', 'aria-pressed': String(S.pdfview === v), text: v === 'text' ? 'Reading text' : 'Original pages',
-      onclick: () => { if (S.pdfview === v) return; if (!R.loading) settleNow(); S.pdfview = v; lsSet('quire.settings', S); const id = R.book.id; closeSheet(); hideMenu(); openBook(id); } })),
+      onclick: () => { if (S.pdfview === v) return; if (!R.loading) settleNow(); S.pdfview = v; saveSettings(); const id = R.book.id; closeSheet(); hideMenu(); openBook(id); } })),
       R.doc.noText && h('small', { style: 'flex-basis:100%;color:var(--card-soft);line-height:1.4', text: 'This PDF is made of scanned pictures, so there is no text to reflow. It is shown as original pages.' })),
     R.doc && R.doc.kind !== 'flow' && R.doc.fmt === 'pdf' && group('PDF Size', opt('pdfzoom', 'width', 'Fill width'), opt('pdfzoom', 1.5, '150%'), opt('pdfzoom', 2, '200%'), opt('pdfzoom', 'page', 'Whole page')),
     R.doc && R.doc.kind !== 'flow' && R.doc.fmt === 'pdf' && group('PDF Margins', opt('trim', !S.trim, S.trim ? 'Trim blank margins: on' : 'Trim blank margins: off', { 'aria-pressed': String(!!S.trim) }))));
@@ -1134,7 +1243,7 @@ document.addEventListener('keydown', e => {
   if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); next(); } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); prev(); } else if (e.key === 'b') toggleRibbon();
 });
 let rzT; new ResizeObserver(() => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.doc && !reader.hidden) relayout(); }, 160); }).observe(stage);
-document.addEventListener('visibilitychange', () => { if (document.hidden && R.doc) { if (!R.loading) settleNow(); Cloud.flush(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && R.doc) { if (!R.loading) settleNow(); Cloud.flush(true); } if (!document.hidden && !R.doc) Cloud.syncAll(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applySettings(false));
 new MutationObserver(() => applySettings(false)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (R.doc && !R.loading) relayout(); });
@@ -1149,6 +1258,39 @@ addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN = 0; $('#q-drop').hidden = true; if (R.doc) closeBook(); addFiles(e.dataTransfer.files); });
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+/* ---------- account ---------- */
+function paintAccount() { const b = $('#q-acct'); if (!Account.available) return; b.hidden = false; b.textContent = Account.user() ? 'Account' : 'Sign In'; }
+$('#q-acct').addEventListener('click', () => Account.user() ? accountCard() : Account.signIn());
+function accountCard() {
+  const others = Cloud.others();
+  openSheet('Your Account', h('div', { class: 'q-lex' },
+    h('p', { text: 'Signed in as ' + (Account.email() || 'your Oriel account') + '.' }),
+    h('p', { text: 'Your place, ribbons, highlights, looked-up words and reading settings are saved to your account, so they follow you to every device where you sign in. The books themselves stay on each device: add the same file on another device and Oriel opens it where you left off.' }),
+    others.length ? h('div', { class: 'q-set' }, h('span', { text: 'On Your Other Devices' }),
+      h('p', { class: 'q-lex-sub', style: 'margin:0', text: 'Add any of these files here and your place comes with it.' }),
+      h('ul', { class: 'q-list' }, others.slice(0, 60).map(r => h('li', {}, h('div', { class: 'q-row' }, h('span', { text: r.title || 'Untitled book' })))))) : null,
+    h('div', { class: 'q-opts', style: 'margin-top:14px' },
+      h('button', { class: 'q-opt', type: 'button', text: 'Sign Out', onclick: async () => { closeSheet(); await Account.signOut(); toast('Signed out. Your books stay on this device.'); } }),
+      h('a', { class: 'q-opt', href: 'privacy.html', text: 'Privacy' }),
+      h('button', { class: 'q-opt q-danger', type: 'button', text: 'Delete My Account', onclick: function () {
+        if (this.dataset.sure) deleteAccount(); else { this.dataset.sure = 1; this.textContent = 'Tap again to delete for good'; } } }))));
+}
+async function deleteAccount() {
+  closeSheet(); toast('Deleting your account…', null, null, 30000);
+  try {
+    const u = Account.user(); if (!u) throw new Error('signed out');
+    await Cloud.deleteAll(); await u.delete(); lsDel('oriel.account');
+    toast('Your account and everything saved to it are deleted. Your books stay on this device.', null, null, 8000);
+  } catch (e) { console.error(e); toast('Your account could not be deleted just now. Check your connection and try again.', null, null, 8000); }
+  paintAccount();
+}
+Account.onChange((id, was) => {
+  if (id) { lsSet('oriel.account', 1); if (!was) toast('Signed in. Your reading now follows you to your other devices.');
+    Cloud.syncAll(true).then(() => { if (sheetOpen && $('#q-sheet-title').textContent === 'Your Account') accountCard(); }); }
+  else { lsDel('oriel.account'); Cloud.forget(); }
+  paintAccount();
+});
+
 /* ---------- boot ---------- */
 (async () => {
   applySettings(false);
@@ -1157,6 +1299,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   try { const stored = await Store.all('books'); books = books.concat(stored.filter(b => b && b.id && b.id !== GUIDE.id)); } catch (e) {}
   renderLibrary();
   const open = lsGet('quire.open'); if (open && books.some(b => b.id === open)) openBook(open);
+  paintAccount(); const mark = lsGet('oriel.account');
+  if (Account.available && mark) Account.load().then(c => { if (c && Account.user()) { if (mark === 'pending') { lsSet('oriel.account', 1); toast('Signed in. Your reading now follows you to your other devices.'); } Cloud.syncAll(true); }
+    else if (c) lsDel('oriel.account'); paintAccount(); });
   Cloud.ready.then(ok => { if (ok) $('#q-colophon').append(' Your place, ribbons and highlights are also saved to your Claude account, so they follow you when you add the same file on another device.'); });
 })();
 })();
