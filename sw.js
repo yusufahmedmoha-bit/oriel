@@ -1,5 +1,5 @@
 // Oriel offline cache. Bump VERSION whenever the app files change.
-const VERSION = '3.1.2';
+const VERSION = '3.1.3';
 const CACHE = 'oriel-' + VERSION;
 // Only Oriel's own caches are cleared: other apps on the same github.io address keep theirs.
 const OURS = k => k.startsWith('oriel-') || k.startsWith('quire-') || /^\d+\.\d+\.\d+$/.test(k);
