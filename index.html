@@ -123,9 +123,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 #q-reader{position:absolute;inset:0;--paper:#f4efe3;--ink:#2b2621;--soft:#7a7164;--edge:#d6ccb7;--grain:.5;
   --rf:var(--f-body);--rs:19px;--rl:1.6;background:var(--paper);color:var(--ink)}
 #q-reader[data-paper="foxed"]{--paper:#e9dcc0;--ink:#3b2d20;--soft:#806c52;--edge:#cbb893}
+#q-reader[data-paper="parchment"]{--paper:#ead8ae;--ink:#3a2918;--soft:#7d6344;--edge:#c2a370;--grain:.7}
+#q-reader[data-paper="parchment"] #q-stage::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .55 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"),var(--gi)}
+#q-reader[data-paper="parchment"] #q-stage::after{background:radial-gradient(125% 100% at 50% 45%,transparent 52%,rgba(115,72,22,.3))}
 #q-reader[data-paper="news"]{--paper:#e3e2dc;--ink:#25272a;--soft:#6a6c6e;--edge:#c5c4bd}
 #q-reader[data-paper="lamp"]{--paper:#221c16;--ink:#dcc9a4;--soft:#8f7e62;--edge:#120e0a;--grain:.25}
 #q-reader[data-paper="night"]{--paper:#0d0e11;--ink:#a3a7ad;--soft:#62666c;--edge:#000;--grain:.15}
+#q-reader[data-light="candle"]::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;background:#ff9a45;mix-blend-mode:multiply;opacity:.3}
 #q-stage{position:absolute;inset:0;overflow:hidden;cursor:pointer;background:var(--paper);touch-action:pan-y}
 #q-reader{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .16 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 #q-stage::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--grain);background:var(--gi)}
@@ -523,8 +527,8 @@ const Cloud = (() => {
 /* ---------- settings ---------- */
 const FACES = { literata: ['Literata', '"Literata","Iowan Old Style",Georgia,serif'], garamond: ['Garamond', '"EB Garamond",Garamond,Georgia,serif'],
   fell: ['Fell', '"IM Fell English",Georgia,serif'], atkinson: ['Atkinson', '"Atkinson Hyperlegible",Verdana,sans-serif'], system: ['System', '-apple-system,"Segoe UI",Roboto,sans-serif'] };
-const PAPERS = { auto: ['Auto', null], bone: ['Bone', ['#f4efe3', '#2b2621']], foxed: ['Foxed', ['#e9dcc0', '#3b2d20']], news: ['Newsprint', ['#e3e2dc', '#25272a']], lamp: ['Lamplight', ['#221c16', '#dcc9a4']], night: ['Midnight', ['#0d0e11', '#a3a7ad']] };
-const S = Object.assign({ face: 'literata', size: 19, lead: 1, margin: 1, justify: true, paper: 'auto', pub: true, pdfzoom: 'width', trim: true, turn: 'fold', pdfview: 'text' }, lsGet('quire.settings') || {});
+const PAPERS = { auto: ['Auto', null], bone: ['Bone', ['#f4efe3', '#2b2621']], foxed: ['Foxed', ['#e9dcc0', '#3b2d20']], parchment: ['Parchment', ['#ead8ae', '#3a2918']], news: ['Newsprint', ['#e3e2dc', '#25272a']], lamp: ['Lamplight', ['#221c16', '#dcc9a4']], night: ['Midnight', ['#0d0e11', '#a3a7ad']] };
+const S = Object.assign({ face: 'literata', size: 19, lead: 1, margin: 1, justify: true, paper: 'auto', pub: true, pdfzoom: 'width', trim: true, turn: 'fold', pdfview: 'text', light: 'day' }, lsGet('quire.settings') || {});
 let settingsJSON = JSON.stringify(S);
 function saveSettings() { lsSet('quire.settings', S); const j = JSON.stringify(S); if (j === settingsJSON) return; settingsJSON = j;
   const at = Date.now(); lsSet('quire.settingsAt', at); Cloud.pushSettings(Object.assign({}, S), at); }
@@ -534,7 +538,9 @@ const LEADS = [1.42, 1.6, 1.82], MARGINS = [[14, 3.5], [22, 6], [32, 9.5]];
 const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 const reader = $('#q-reader'), stage = $('#q-stage'), box = $('#q-pagebox'), flow = $('#q-flow'), paged = $('#q-paged');
 function applySettings(relay = true) {
-  reader.dataset.paper = S.paper === 'auto' ? (isDark() ? 'lamp' : 'bone') : S.paper;
+  // Night on the light dial turns any light paper into warm dark paper; Candlelight warms whichever paper is chosen.
+  const paper = S.paper === 'auto' ? (isDark() ? 'lamp' : 'bone') : S.paper;
+  reader.dataset.paper = S.light === 'night' && paper !== 'lamp' && paper !== 'night' ? 'lamp' : paper; reader.dataset.light = S.light;
   reader.style.setProperty('--rf', (FACES[S.face] || FACES.literata)[1]);
   reader.style.setProperty('--rs', S.size + 'px'); reader.style.setProperty('--rl', LEADS[S.lead]);
   flow.classList.toggle('q-just', !!S.justify); staleGhost();
@@ -1183,6 +1189,7 @@ function showType() {
   const opt = (key, val, label, extra = {}) => h('button', Object.assign({ class: 'q-opt', type: 'button', 'aria-pressed': String(S[key] === val), text: label, onclick: () => { S[key] = val; applySettings(); showType(); } }, extra));
   openSheet('Paper & Type', h('div', {},
     group('Paper', Object.keys(PAPERS).map(k => { const c = PAPERS[k][1]; const b = opt('paper', k, k === 'auto' ? 'Auto' : 'Aa', { class: 'q-opt' + (k === 'auto' ? '' : ' q-paper'), 'aria-label': PAPERS[k][0] + ' paper', title: PAPERS[k][0] }); if (c) { b.style.background = c[0]; b.style.color = c[1]; } return b; })),
+    group('Light', opt('light', 'day', 'Daylight'), opt('light', 'candle', 'Candlelight'), opt('light', 'night', 'Night')),
     flowKind && group('Typeface', Object.keys(FACES).map(k => { const b = opt('face', k, FACES[k][0]); b.style.fontFamily = FACES[k][1]; return b; })),
     flowKind && group('Size', h('button', { class: 'q-opt', type: 'button', id: 'q-size-down', 'aria-label': 'Smaller type', text: 'A−', onclick: () => { S.size = clamp(S.size - 1, 13, 32); applySettings(); showType(); } }),
       h('span', { style: 'align-self:center;min-width:52px;text-align:center;font-variant-numeric:tabular-nums', text: S.size + ' px' }),
