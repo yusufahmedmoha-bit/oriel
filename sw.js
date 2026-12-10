@@ -1,5 +1,5 @@
 // Quire offline cache. Bump VERSION whenever the app files change.
-const VERSION = 'quire-v3';
+const VERSION = '3.1.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
