@@ -610,21 +610,31 @@ async function openEpub(buf, zipIn) {
   const mimeOf = p => (byPath.get(p) && /^image\//.test(byPath.get(p).type) && byPath.get(p).type) || MIME[extOf(p)] || 'application/octet-stream';
   const blobOf = async p => { const f = file(p); return f ? new Blob([await f.async('arraybuffer')], { type: mimeOf(p) }) : null; };
   // contents
-  const toc = []; const entry = (label, href, depth, base) => { label = squash(label); if (!label || !href) return;
-    const path = href[0] === '#' ? base : resolvePath(base, href); toc.push({ label, depth, sec: spine.indexOf(path), frag: href.includes('#') ? href.slice(href.indexOf('#') + 1) : '' }); };
+  // contents: books often carry two lists (the newer "nav" and the older NCX); read both and keep the fuller one.
+  // Links are matched to the book's files ignoring capital letters, and by file name alone if the folders differ.
+  const spineAt = new Map(spine.map((p, i) => [p.toLowerCase(), i])), nameAt = new Map();
+  spine.forEach((p, i) => { const n = p.split('/').pop().toLowerCase(); nameAt.set(n, nameAt.has(n) ? -1 : i); });   // -1: name not unique, no guessing
+  const secOf = path => { const k = path.toLowerCase(); if (spineAt.has(k)) return spineAt.get(k); const n = nameAt.get(k.split('/').pop()); return n == null ? -1 : n; };
+  const entry = (list, label, href, depth, base) => { label = squash(label); if (!label || !href) return;
+    const path = href[0] === '#' ? base : resolvePath(base, href); list.push({ label, depth, sec: secOf(path), frag: href.includes('#') ? href.slice(href.indexOf('#') + 1) : '' }); };
+  const fromNav = [], fromNcx = [];
   try {
     const nav = [...manifest.values()].find(m => /\bnav\b/.test(m.props));
     if (nav) { let d = xml(await text(nav.path), 'application/xhtml+xml'); if (d.querySelector('parsererror')) d = xml(await text(nav.path), 'text/html');
       const navs = tags(d, 'nav'); const el = navs.find(n => /toc/.test(n.getAttribute('epub:type') || n.getAttribute('role') || '')) || navs[0];
       const walk = (ol, depth) => { for (const li of ol.children) { if (li.localName !== 'li') continue; const a = [...li.children].find(c => c.localName === 'a'); const sub = [...li.children].find(c => c.localName === 'ol');
-        if (a) entry(a.textContent, a.getAttribute('href'), depth, nav.path); if (sub) walk(sub, depth + 1); } };
+        if (a) entry(fromNav, a.textContent, a.getAttribute('href'), depth, nav.path); if (sub) walk(sub, depth + 1); } };
       const ol = el && [...el.children].find(c => c.localName === 'ol'); if (ol) walk(ol, 0); }
-    if (!toc.length) { const ncx = [...manifest.values()].find(m => /ncx/.test(m.type) || extOf(m.path) === 'ncx');
-      if (ncx) { const d = xml(await text(ncx.path)); const walk = (node, depth) => { for (const np of node.children) { if (np.localName !== 'navPoint') continue;
-        const label = [...np.children].find(c => c.localName === 'navLabel'), content = [...np.children].find(c => c.localName === 'content');
-        if (content) entry(label?.textContent, content.getAttribute('src'), depth, ncx.path); walk(np, depth + 1); } };
-        const map = tags(d, 'navMap')[0]; if (map) walk(map, 0); } }
   } catch (e) {}
+  try {
+    const ncx = [...manifest.values()].find(m => /ncx/.test(m.type) || extOf(m.path) === 'ncx');
+    if (ncx) { const d = xml(await text(ncx.path)); const walk = (node, depth) => { for (const np of node.children) { if (np.localName !== 'navPoint') continue;
+      const label = [...np.children].find(c => c.localName === 'navLabel'), content = [...np.children].find(c => c.localName === 'content');
+      if (content) entry(fromNcx, label?.textContent, content.getAttribute('src'), depth, ncx.path); walk(np, depth + 1); } };
+      const map = tags(d, 'navMap')[0]; if (map) walk(map, 0); }
+  } catch (e) {}
+  const usable = list => list.filter(t => t.sec >= 0);
+  const toc = usable(fromNcx).length > usable(fromNav).length ? fromNcx : fromNav;
   const cssCache = new Map();
   const doc = { kind: 'flow', title, author, toc: toc.filter(t => t.sec >= 0), sections: spine.map(p => ({ size: sizeOf(p) })), _urls: [],
     locate: p => spine.indexOf(p),
